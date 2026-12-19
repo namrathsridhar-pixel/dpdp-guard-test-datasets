@@ -1,0 +1,36 @@
+name: Publish Academy v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/academy-v1.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and validate synthetic data
+        working-directory: learning-platform
+        run: |
+          python3.12 generate.py
+          python3.12 - <<'PY'
+          import sqlite3
+          db = sqlite3.connect('file:Academy.db?mode=ro', uri=True)
+          tables = db.execute("select name from sqlite_master where type='table'").fetchall()
+          assert len(tables) == 34
+          assert sum(db.execute(f'select count(*) from "{t}"').fetchone()[0] for t, in tables) == 8246638
+          assert db.execute("select count(*) from officials").fetchone()[0] == 120000
+          PY
+          zip -3 Academy-8M.zip Academy.db README.md DataDictionary.csv checks.sql remediation.sql generate.py lab.py
+          unzip -tq Academy-8M.zip
+          sha256sum Academy.db Academy-8M.zip > SHA256SUMS.txt
+      - name: Publish verified assets
+        working-directory: learning-platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 Academy.db Academy-8M.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Academy v1.0.0" --notes "Synthetic public-sector learning platform with 120,000 officials and 8,246,638 rows. Download Academy-8M.zip for the database and scripts or Academy.db for SQLite alone."
