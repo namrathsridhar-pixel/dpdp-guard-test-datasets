@@ -1,0 +1,10 @@
+*.db
+*.db-*
+*.sqlite*
+*.zip
+academy-postgres.sql
+__pycache__/
+*.pyc
+.env*
+.venv/
+report-*/
